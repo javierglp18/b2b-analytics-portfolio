@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Databricks SQL · Data Quality & Gold-Layer KPI Pipeline</title>
+<style>
+  :root {
+    --navy: #0B1F3A;
+    --navy-light: #163A63;
+    --teal: #0D9488;
+    --teal-soft: #CCFBF1;
+    --amber: #D97706;
+    --red: #DC2626;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --border: #CBD5E1;
+    --text: #0F172A;
+    --muted: #64748B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .header {
+    background: linear-gradient(90deg, var(--navy) 0%, var(--navy-light) 100%);
+    color: white;
+    padding: 22px 32px;
+    border-bottom: 4px solid var(--teal);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .header h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.3px; }
+  .header p { font-size: 13px; color: #CBD5E1; margin-top: 4px; }
+  .badge-pill {
+    background: rgba(13, 148, 136, 0.22);
+    border: 1.5px solid #2DD4BF;
+    color: var(--teal-soft);
+    padding: 7px 15px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .container { max-width: 1440px; margin: 0 auto; padding: 22px 28px 36px; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 16px 20px;
+    border: 1px solid #E2E8F0;
+    border-left: 5px solid var(--navy);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  }
+  .kpi-card.teal { border-left-color: var(--teal); }
+  .kpi-card.amber { border-left-color: var(--amber); }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
+  .kpi-val { font-size: 28px; font-weight: 700; color: var(--navy); margin: 4px 0 2px; }
+  .kpi-sub { font-size: 12px; color: var(--teal); font-weight: 600; }
+  .kpi-sub.muted { color: var(--muted); font-weight: 500; }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 1024px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+  .card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 18px 22px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  }
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 9px;
+    border-bottom: 2px solid #F1F5F9;
+  }
+  .card-title { font-size: 13.5px; font-weight: 700; color: var(--navy); text-transform: uppercase; letter-spacing: 0.5px; }
+  .tag { font-size: 11px; background: #EFF6FF; color: #1D4ED8; padding: 3px 9px; border-radius: 4px; font-weight: 600; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn {
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #334155;
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { background: #E2E8F0; }
+  .btn.active { background: var(--navy); color: white; border-color: var(--navy); }
+
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr 24px 1fr 24px 1fr;
+    align-items: stretch;
+    gap: 6px;
+  }
+  @media (max-width: 680px) {
+    .flow { grid-template-columns: 1fr; }
+    .arrow { display: none; }
+  }
+  .stage {
+    border-radius: 8px;
+    padding: 12px 13px;
+    border: 1.5px solid #CBD5E1;
+    transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    cursor: pointer;
+  }
+  .stage:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08); }
+  .stage.dim { opacity: 0.42; }
+  .stage.bronze { border-top: 5px solid #B45309; background: #FFFBEB; }
+  .stage.silver { border-top: 5px solid #475569; background: #F8FAFC; }
+  .stage.gold { border-top: 5px solid var(--teal); background: #F0FDFA; }
+  .stage h3 { font-size: 12.5px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+  .stage ul { padding-left: 16px; font-size: 11.8px; color: #334155; line-height: 1.55; }
+  .arrow { display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: #64748B; }
+  .quarantine-bar {
+    margin-top: 12px;
+    background: #FEF2F2;
+    border: 1.5px dashed var(--red);
+    border-radius: 6px;
+    padding: 8px 13px;
+    font-size: 11.8px;
+    color: #991B1B;
+    font-weight: 600;
+  }
+
+  .sql-box {
+    background: #0F172A;
+    color: #E2E8F0;
+    border-radius: 8px;
+    padding: 15px 18px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.8px;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .kw { color: #38BDF8; font-weight: 700; }
+  .fn { color: #FBBF24; }
+  .str { color: #34D399; }
+  .cm { color: #94A3B8; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left;
+    background: var(--navy);
+    color: white;
+    padding: 9px 11px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  td { padding: 9px 11px; border-bottom: 1px solid #E2E8F0; color: #1E293B; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  tr.hidden-row { display: none; }
+  .pill-pass { background: #DCFCE7; color: #166534; font-weight: 700; padding: 3px 9px; border-radius: 999px; font-size: 10.8px; }
+  .pill-warn { background: #FEF3C7; color: #92400E; font-weight: 700; padding: 3px 9px; border-radius: 999px; font-size: 10.8px; }
+
+  .chart-wrap { position: relative; width: 100%; }
+  .tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: #0F172A;
+    color: #F8FAFC;
+    padding: 8px 11px;
+    border-radius: 6px;
+    font-size: 11.8px;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+    z-index: 999;
+  }
+  .footer {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 28px 28px;
+    font-size: 11.8px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>DATABRICKS SQL · DATA QUALITY &amp; GOLD-LAYER KPI PIPELINE</h1>
+      <p>Medallion Architecture (Bronze &rarr; Silver &rarr; Gold) &middot; Automated QA Gate, Anomaly Quarantine &amp; BI SLA Monitor &middot; 100% Synthetic B2B Dataset</p>
+    </div>
+    <div class="badge-pill">Databricks SQL &middot; Delta Lake &middot; Power BI Ready</div>
+  </div>
+
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi-card teal">
+        <div class="kpi-label">DQ Gate Pass Rate</div>
+        <div class="kpi-val">99.43%</div>
+        <div class="kpi-sub">+1.5 pp vs. 8-week baseline</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Records Validated / Run</div>
+        <div class="kpi-val">1.48M</div>
+        <div class="kpi-sub muted">6 regional commercial tables</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-label">Rows Quarantined</div>
+        <div class="kpi-val">842 <span style="font-size:15px;color:#64748B;">(0.06%)</span></div>
+        <div class="kpi-sub muted">Blocked before Gold BI refresh</div>
+      </div>
+      <div class="kpi-card teal">
+        <div class="kpi-label">Manual QA Time Cut</div>
+        <div class="kpi-val">-88%</div>
+        <div class="kpi-sub">SLA Met: 06:02 CET Daily</div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Medallion Pipeline Lineage &amp; Automated DQ Gate</div>
+            <div class="controls" id="layer-controls">
+              <button class="btn active" data-layer="all">All Layers</button>
+              <button class="btn" data-layer="bronze">Bronze</button>
+              <button class="btn" data-layer="silver">Silver</button>
+              <button class="btn" data-layer="gold">Gold</button>
+            </div>
+          </div>
+          <div class="flow">
+            <div class="stage bronze" data-stage="bronze">
+              <h3>1. BRONZE (Raw)</h3>
+              <ul>
+                <li>CRM &amp; ERP daily drops</li>
+                <li>Schema-on-read Delta</li>
+                <li>Append-only audit log</li>
+                <li>Ingestion timestamps</li>
+              </ul>
+            </div>
+            <div class="arrow">&rarr;</div>
+            <div class="stage silver" data-stage="silver">
+              <h3>2. SILVER (DQ Gate)</h3>
+              <ul>
+                <li>PK dedup via QUALIFY</li>
+                <li>Null &amp; type assertions</li>
+                <li>Z-score outlier flags</li>
+                <li>Referential integrity</li>
+              </ul>
+            </div>
+            <div class="arrow">&rarr;</div>
+            <div class="stage gold" data-stage="gold">
+              <h3>3. GOLD (BI KPIs)</h3>
+              <ul>
+                <li>Star-schema fact views</li>
+                <li>Verified ARR &amp; Churn</li>
+                <li>Regional SLA metrics</li>
+                <li>Power BI / Looker feed</li>
+              </ul>
+            </div>
+          </div>
+          <div class="quarantine-bar">
+            QUARANTINE TABLE: silver_commercial_dq_exceptions &mdash; Auto-routes failed rows + rule_id for async triage without breaking BI refresh
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Core Databricks SQL Transformation &amp; DQ Logic</div>
+            <div class="controls">
+              <button class="btn active" id="tab-silver">Silver DQ Gate</button>
+              <button class="btn" id="tab-gold">Gold KPI View</button>
+              <button class="btn" id="copy-sql">Copy SQL</button>
+            </div>
+          </div>
+          <div class="sql-box" id="sql-display"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Automated Data Quality Rule Scorecard (Latest Run)</div>
+            <span class="tag" id="rule-count">5 Active Assertions</span>
+          </div>
+          <div class="table-wrap">
+            <table id="dq-table">
+              <thead>
+                <tr>
+                  <th>DQ Rule Check</th>
+                  <th>Layer</th>
+                  <th>Pass %</th>
+                  <th>Flagged</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-layer="silver">
+                  <td><strong>pk_contract_uniqueness</strong></td>
+                  <td>Silver</td>
+                  <td>99.98%</td>
+                  <td>296</td>
+                  <td><span class="pill-pass">PASS</span></td>
+                </tr>
+                <tr data-layer="silver">
+                  <td><strong>non_null_account_id</strong></td>
+                  <td>Silver</td>
+                  <td>99.99%</td>
+                  <td>148</td>
+                  <td><span class="pill-pass">PASS</span></td>
+                </tr>
+                <tr data-layer="silver gold">
+                  <td><strong>arr_zscore_anomaly_guard</strong></td>
+                  <td>Silver &rarr; Gold</td>
+                  <td>99.74%</td>
+                  <td>312</td>
+                  <td><span class="pill-warn">REVIEW</span></td>
+                </tr>
+                <tr data-layer="gold">
+                  <td><strong>region_dim_ref_integrity</strong></td>
+                  <td>Gold Star</td>
+                  <td>99.99%</td>
+                  <td>86</td>
+                  <td><span class="pill-pass">PASS</span></td>
+                </tr>
+                <tr data-layer="gold">
+                  <td><strong>freshness_sla_0600_cet</strong></td>
+                  <td>Gold BI View</td>
+                  <td>100.0%</td>
+                  <td>0</td>
+                  <td><span class="pill-pass">PASS</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">8-Week Automated DQ Gate Convergence</div>
+            <span class="tag">Hover points for weekly telemetry</span>
+          </div>
+          <div class="chart-wrap" id="dq-chart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Portfolio Case Study &middot; Javier Alejandro Gonzalez Li Puma &middot; Data Analyst &amp; BI Consultant</span>
+    <span>100% Synthetic Dataset &middot; Zero Confidential Client Information</span>
+  </div>
+  <div class="tooltip" id="tooltip"></div>
+
+<script>
+const sqlSnippets = {
+  silver: `<span class="cm">-- Silver DQ Gate: Deduplicate, validate business rules &amp; route clean rows to Gold</span>
+<span class="kw">WITH</span> deduped_orders <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> *,
+    <span class="fn">CASE</span>
+      <span class="kw">WHEN</span> account_id <span class="kw">IS NULL</span>                <span class="kw">THEN</span> <span class="str">'ERR_NULL_ACCOUNT'</span>
+      <span class="kw">WHEN</span> net_arr &lt;= 0 <span class="kw">OR</span> net_arr &gt; 5e6     <span class="kw">THEN</span> <span class="str">'ERR_ARR_OUTLIER'</span>
+      <span class="kw">WHEN</span> region <span class="kw">NOT IN</span> (<span class="str">'NA'</span>,<span class="str">'EMEA'</span>,<span class="str">'APAC'</span>) <span class="kw">THEN</span> <span class="str">'ERR_BAD_REGION'</span>
+      <span class="kw">ELSE</span> <span class="str">'PASS'</span>
+    <span class="fn">END</span> <span class="kw">AS</span> dq_status
+  <span class="kw">FROM</span> bronze.b2b_commercial_events
+  <span class="kw">QUALIFY</span> <span class="fn">ROW_NUMBER</span>() <span class="kw">OVER</span> (
+    <span class="kw">PARTITION BY</span> contract_id <span class="kw">ORDER BY</span> updated_at <span class="kw">DESC</span>
+  ) = 1
+)
+<span class="kw">SELECT</span> region, <span class="fn">DATE_TRUNC</span>(<span class="str">'month'</span>, close_date) <span class="kw">AS</span> kpi_month,
+       <span class="fn">COUNT</span>(<span class="kw">DISTINCT</span> account_id) <span class="kw">AS</span> active_accounts,
+       <span class="fn">ROUND</span>(<span class="fn">SUM</span>(net_arr), 2)     <span class="kw">AS</span> verified_arr_usd
+<span class="kw">FROM</span> deduped_orders
+<span class="kw">WHERE</span> dq_status = <span class="str">'PASS'</span>
+<span class="kw">GROUP BY ALL</span>;`,
+  gold: `<span class="cm">-- Gold Executive Mart: Verified KPIs + Automated Freshness SLA Audit</span>
+<span class="kw">CREATE OR REPLACE VIEW</span> gold.exec_commercial_kpis <span class="kw">AS</span>
+<span class="kw">WITH</span> monthly_base <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> region, kpi_month, active_accounts, verified_arr_usd,
+         <span class="fn">LAG</span>(verified_arr_usd) <span class="kw">OVER</span> (<span class="kw">PARTITION BY</span> region <span class="kw">ORDER BY</span> kpi_month) <span class="kw">AS</span> prev_arr
+  <span class="kw">FROM</span> silver.verified_commercial_monthly
+)
+<span class="kw">SELECT</span> region, kpi_month, active_accounts, verified_arr_usd,
+       <span class="fn">ROUND</span>((verified_arr_usd - prev_arr) / <span class="fn">NULLIF</span>(prev_arr, 0) * 100, 2) <span class="kw">AS</span> mom_growth_pct,
+       <span class="fn">CURRENT_TIMESTAMP</span>() <span class="kw">AS</span> gold_refreshed_at
+<span class="kw">FROM</span> monthly_base;`
+};
+
+const rawSql = {
+  silver: `-- Silver DQ Gate: Deduplicate, validate business rules & route clean rows to Gold
+WITH deduped_orders AS (
+  SELECT *,
+    CASE
+      WHEN account_id IS NULL THEN 'ERR_NULL_ACCOUNT'
+      WHEN net_arr <= 0 OR net_arr > 5e6 THEN 'ERR_ARR_OUTLIER'
+      WHEN region NOT IN ('NA','EMEA','APAC') THEN 'ERR_BAD_REGION'
+      ELSE 'PASS'
+    END AS dq_status
+  FROM bronze.b2b_commercial_events
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY contract_id ORDER BY updated_at DESC) = 1
+)
+SELECT region, DATE_TRUNC('month', close_date) AS kpi_month,
+       COUNT(DISTINCT account_id) AS active_accounts,
+       ROUND(SUM(net_arr), 2) AS verified_arr_usd
+FROM deduped_orders
+WHERE dq_status = 'PASS'
+GROUP BY ALL;`,
+  gold: `-- Gold Executive Mart: Verified KPIs + Automated Freshness SLA Audit
+CREATE OR REPLACE VIEW gold.exec_commercial_kpis AS
+WITH monthly_base AS (
+  SELECT region, kpi_month, active_accounts, verified_arr_usd,
+         LAG(verified_arr_usd) OVER (PARTITION BY region ORDER BY kpi_month) AS prev_arr
+  FROM silver.verified_commercial_monthly
+)
+SELECT region, kpi_month, active_accounts, verified_arr_usd,
+       ROUND((verified_arr_usd - prev_arr) / NULLIF(prev_arr, 0) * 100, 2) AS mom_growth_pct,
+       CURRENT_TIMESTAMP() AS gold_refreshed_at
+FROM monthly_base;`
+};
+
+let activeTab = 'silver';
+const sqlDisplay = document.getElementById('sql-display');
+sqlDisplay.innerHTML = sqlSnippets.silver;
+
+document.getElementById('tab-silver').onclick = () => {
+  activeTab = 'silver';
+  sqlDisplay.innerHTML = sqlSnippets.silver;
+  document.getElementById('tab-silver').classList.add('active');
+  document.getElementById('tab-gold').classList.remove('active');
+};
+document.getElementById('tab-gold').onclick = () => {
+  activeTab = 'gold';
+  sqlDisplay.innerHTML = sqlSnippets.gold;
+  document.getElementById('tab-gold').classList.add('active');
+  document.getElementById('tab-silver').classList.remove('active');
+};
+document.getElementById('copy-sql').onclick = function() {
+  navigator.clipboard.writeText(rawSql[activeTab]);
+  this.textContent = 'Copied!';
+  setTimeout(() => this.textContent = 'Copy SQL', 1400);
+};
+
+function applyLayerFilter(layer) {
+  document.querySelectorAll('#layer-controls .btn').forEach(b => b.classList.toggle('active', b.dataset.layer === layer));
+  document.querySelectorAll('.stage').forEach(s => s.classList.toggle('dim', layer !== 'all' && s.dataset.stage !== layer));
+  let visible = 0;
+  document.querySelectorAll('#dq-table tbody tr').forEach(tr => {
+    const show = layer === 'all' || layer === 'bronze' || tr.dataset.layer.includes(layer);
+    tr.classList.toggle('hidden-row', !show);
+    if (show) visible++;
+  });
+  document.getElementById('rule-count').textContent = `${visible} Active Assertion${visible === 1 ? '' : 's'}`;
+}
+document.querySelectorAll('#layer-controls .btn').forEach(b => b.onclick = () => applyLayerFilter(b.dataset.layer));
+document.querySelectorAll('.stage').forEach(s => s.onclick = () => applyLayerFilter(s.dataset.stage));
+
+const data = [
+  { w: 'W41', q: 3120, p: 97.90 },
+  { w: 'W42', q: 2650, p: 98.20 },
+  { w: 'W43', q: 1980, p: 98.70 },
+  { w: 'W44', q: 1420, p: 99.00 },
+  { w: 'W45', q: 1180, p: 99.20 },
+  { w: 'W46', q: 960,  p: 99.30 },
+  { w: 'W47', q: 890,  p: 99.40 },
+  { w: 'W48', q: 842,  p: 99.43 }
+];
+
+const W = 640, H = 260, pad = { t: 28, r: 54, b: 34, l: 54 };
+const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+const xStep = cw / data.length;
+const yQ = v => pad.t + ch - (v / 4000) * ch;
+const yP = v => pad.t + ch - ((v - 97.0) / 3.0) * ch;
+
+let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">`;
+[0, 1000, 2000, 3000, 4000].forEach(val => {
+  const y = yQ(val);
+  svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="4 3"/>`;
+  svg += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748B">${val.toLocaleString()}</text>`;
+});
+[97.0, 98.0, 99.0, 100.0].forEach(val => {
+  const y = yP(val);
+  svg += `<text x="${W - pad.r + 8}" y="${y + 4}" text-anchor="start" font-size="10.5" fill="#0D9488" font-weight="600">${val.toFixed(1)}%</text>`;
+});
+data.forEach((d, i) => {
+  const bw = 36;
+  const x = pad.l + i * xStep + (xStep - bw) / 2;
+  const y = yQ(d.q);
+  const bh = pad.t + ch - y;
+  const fill = i === data.length - 1 ? '#0F294A' : '#CBD5E1';
+  svg += `<rect class="bar-hit" data-i="${i}" x="${x}" y="${y}" width="${bw}" height="${bh}" rx="3" fill="${fill}" style="cursor:pointer"/>`;
+  svg += `<text x="${x + bw/2}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#475569" font-weight="${i===7?'700':'500'}">${d.w}</text>`;
+});
+const pts = data.map((d, i) => `${pad.l + i * xStep + xStep / 2},${yP(d.p)}`).join(' ');
+svg += `<polyline points="${pts}" fill="none" stroke="#0D9488" stroke-width="2.8"/>`;
+data.forEach((d, i) => {
+  const cx = pad.l + i * xStep + xStep / 2;
+  const cy = yP(d.p);
+  svg += `<circle class="pt-hit" data-i="${i}" cx="${cx}" cy="${cy}" r="5.5" fill="#0D9488" stroke="white" stroke-width="2" style="cursor:pointer"/>`;
+  if (i === 0 || i === 3 || i === 7) {
+    svg += `<text x="${cx}" y="${cy - 10}" text-anchor="middle" font-size="10.5" fill="#0F766E" font-weight="700">${d.p.toFixed(i===7?2:1)}%</text>`;
+  }
+});
+svg += `<text x="${pad.l}" y="14" font-size="11" fill="#475569" font-weight="700">Quarantined Rows (Bars)</text>`;
+svg += `<text x="${W - pad.r}" y="14" text-anchor="end" font-size="11" fill="#0D9488" font-weight="700">DQ Pass Rate % (Line)</text>`;
+svg += `</svg>`;
+document.getElementById('dq-chart').innerHTML = svg;
+
+const tip = document.getElementById('tooltip');
+document.querySelectorAll('.bar-hit, .pt-hit').forEach(el => {
+  el.addEventListener('mousemove', e => {
+    const d = data[+el.dataset.i];
+    tip.innerHTML = `<strong>${d.w} Synthetic Run</strong><br>DQ Pass Rate: <span style="color:#2DD4BF">${d.p.toFixed(2)}%</span><br>Quarantined Rows: <strong>${d.q.toLocaleString()}</strong>`;
+    tip.style.left = (e.clientX + 14) + 'px';
+    tip.style.top = (e.clientY - 12) + 'px';
+    tip.style.opacity = 1;
+  });
+  el.addEventListener('mouseleave', () => tip.style.opacity = 0);
+});
+</script>
+</body>
+</html>

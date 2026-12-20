@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automated Executive Briefing · Python + AI Reporting Engine</title>
+<style>
+  :root {
+    --navy: #0B1F3A; --navy-light: #163A63; --teal: #0D9488;
+    --blue: #2563EB; --red: #DC2626; --amber: #F59E0B;
+    --bg: #F1F5F9; --card: #FFFFFF; --border: #CBD5E1; --text: #0F172A; --muted: #64748B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .header {
+    background: linear-gradient(90deg, var(--navy) 0%, var(--navy-light) 100%);
+    color: white; padding: 20px 32px; border-bottom: 4px solid var(--teal);
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+  }
+  .header h1 { font-size: 21px; font-weight: 700; letter-spacing: 0.3px; }
+  .header p { font-size: 13px; color: #CBD5E1; margin-top: 4px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .reg-btn {
+    background: rgba(255,255,255,0.12); color: #E2E8F0; border: 1px solid rgba(255,255,255,0.28);
+    padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .reg-btn:hover { background: rgba(255,255,255,0.22); }
+  .reg-btn.active { background: var(--teal); color: white; border-color: #2DD4BF; }
+  .print-btn {
+    background: white; color: var(--navy); border: none; padding: 6px 13px;
+    border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+
+  .container { max-width: 1440px; margin: 0 auto; padding: 22px 28px 36px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .kpi-card { background: var(--card); border-radius: 10px; padding: 16px 20px; border: 1px solid #E2E8F0; border-left: 5px solid var(--navy); box-shadow: 0 1px 4px rgba(15,23,42,0.05); }
+  .kpi-card.teal { border-left-color: var(--teal); }
+  .kpi-card.blue { border-left-color: var(--blue); }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
+  .kpi-val { font-size: 28px; font-weight: 700; color: var(--navy); margin: 4px 0 2px; }
+  .kpi-sub { font-size: 12px; color: var(--teal); font-weight: 600; }
+  .kpi-sub.muted { color: var(--muted); font-weight: 500; }
+
+  .main-grid { display: grid; grid-template-columns: 1.38fr 1fr; gap: 20px; }
+  @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+  .card { background: var(--card); border-radius: 10px; padding: 18px 22px; border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(15,23,42,0.04); }
+  .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #F1F5F9; }
+  .card-title { font-size: 13.5px; font-weight: 700; color: var(--navy); text-transform: uppercase; letter-spacing: 0.5px; }
+  .tag { font-size: 11px; background: #EFF6FF; color: #1D4ED8; padding: 3px 9px; border-radius: 4px; font-weight: 600; }
+  .tag.ai { background: #CCFBF1; color: #0F766E; font-weight: 700; }
+
+  .ai-panel { background: #F8FAFC; border: 1.5px solid #99F6E4; border-radius: 10px; padding: 18px 20px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+  .ai-box { background: white; border-radius: 8px; padding: 13px 15px; border: 1px solid #E2E8F0; }
+  .ai-box.win { border-left: 4px solid var(--teal); }
+  .ai-box.risk { border-left: 4px solid var(--red); }
+  .ai-box.act { border-left: 4px solid var(--blue); }
+  .ai-box h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--navy); margin-bottom: 7px; font-weight: 700; }
+  .ai-box ul { padding-left: 17px; font-size: 12.4px; color: #334155; line-height: 1.55; }
+  .ai-box li { margin-bottom: 5px; }
+  .meta-box { background: #0F172A; color: #CBD5E1; border-radius: 8px; padding: 12px 15px; font-size: 11.5px; line-height: 1.55; }
+  .meta-box strong { color: #2DD4BF; }
+
+  .tooltip { position: fixed; pointer-events: none; background: #0F172A; color: #F8FAFC; padding: 8px 11px; border-radius: 6px; font-size: 11.8px; box-shadow: 0 6px 16px rgba(15,23,42,0.28); opacity: 0; transition: opacity 0.1s ease; z-index: 999; }
+  .footer { max-width: 1440px; margin: 0 auto; padding: 0 28px 28px; font-size: 11.8px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+  @media print { .toolbar { display: none; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>AUTOMATED EXECUTIVE BRIEFING &middot; PYTHON + AI REPORTING ENGINE</h1>
+      <p>Zero-License Interactive HTML Output &middot; Automated Variance Attribution &amp; LLM Executive Narrative &middot; 100% Synthetic B2B SaaS Dataset</p>
+    </div>
+    <div class="toolbar">
+      <button class="reg-btn active" data-region="GLOBAL">Global</button>
+      <button class="reg-btn" data-region="NA">North America</button>
+      <button class="reg-btn" data-region="EMEA">EMEA</button>
+      <button class="reg-btn" data-region="APAC">APAC</button>
+      <button class="print-btn" onclick="window.print()">Print / PDF</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi-card teal"><div class="kpi-label">Q4 Net Revenue</div><div class="kpi-val" id="k-rev">$14.80M</div><div class="kpi-sub" id="k-rev-sub">+14.2% YoY &middot; +$0.25M vs. Plan</div></div>
+      <div class="kpi-card blue"><div class="kpi-label">Net Dollar Retention</div><div class="kpi-val" id="k-ndr">112.4%</div><div class="kpi-sub" id="k-ndr-sub">+3.1 pp driven by Enterprise tier</div></div>
+      <div class="kpi-card"><div class="kpi-label">Q1 Pipeline Coverage</div><div class="kpi-val" id="k-pipe">3.4x</div><div class="kpi-sub muted" id="k-pipe-sub">EMEA 3.8x &middot; NA 3.3x &middot; APAC 2.6x</div></div>
+      <div class="kpi-card teal"><div class="kpi-label">Reporting Prep Cut</div><div class="kpi-val">-91%</div><div class="kpi-sub">4.5 hrs &rarr; 25 min / week (Automated)</div></div>
+    </div>
+
+    <div class="main-grid">
+      <div class="col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="rev-title">FY2026 Monthly Net Revenue vs. Board Plan (Global)</div>
+            <span class="tag">Hover bars for monthly variance</span>
+          </div>
+          <div id="rev-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="bridge-title">Q4 YoY Net Revenue Bridge (Automated Attribution)</div>
+            <span class="tag">Programmatic Variance Engine</span>
+          </div>
+          <div id="bridge-chart"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="ai-panel">
+          <div>
+            <div class="card-header">
+              <div class="card-title" id="ai-title">AI-Synthesized Executive Briefing · Global</div>
+              <span class="tag ai">Auto-Generated Commentary</span>
+            </div>
+            <div class="ai-box win" style="margin-bottom:12px;">
+              <h4>1. Core Performance Drivers</h4>
+              <ul id="ai-win"></ul>
+            </div>
+            <div class="ai-box risk" style="margin-bottom:12px;">
+              <h4>2. Automated Anomaly &amp; Risk Alerts</h4>
+              <ul id="ai-risk"></ul>
+            </div>
+            <div class="ai-box act">
+              <h4>3. Recommended Leadership Actions</h4>
+              <ul id="ai-act"></ul>
+            </div>
+          </div>
+          <div class="meta-box">
+            <strong>PIPELINE METADATA:</strong> Source: <code>gold.exec_revenue_mart</code> &rarr; Python Variance Engine &rarr; Structured Prompt Guardrails &rarr; Single-File HTML Export.<br>
+            <strong>DELIVERY MODE:</strong> 100% Zero BI Seat Cost &middot; Opens offline in any browser &middot; Reproducible in &lt;90 seconds.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Portfolio Case Study &middot; Javier Alejandro Gonzalez Li Puma &middot; Data Analyst &amp; BI Consultant</span>
+    <span>100% Synthetic Dataset &middot; Zero Confidential Client Information</span>
+  </div>
+  <div class="tooltip" id="tooltip"></div>
+
+<script>
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const datasets = {
+  GLOBAL: {
+    name: 'Global',
+    rev: '$14.80M', revSub: '+14.2% YoY · +$0.25M vs. Plan',
+    ndr: '112.4%', ndrSub: '+3.1 pp driven by Enterprise tier',
+    pipe: '3.4x', pipeSub: 'EMEA 3.8x · NA 3.3x · APAC 2.6x',
+    actual: [3.85,3.98,4.22,4.35,4.48,4.72,4.61,4.79,4.95,4.82,4.91,5.07],
+    target: [3.80,3.90,4.10,4.25,4.35,4.55,4.55,4.65,4.80,4.75,4.85,4.95],
+    bridge: [12.96, 1.42, 1.18, -0.64, -0.12, 14.80],
+    win: [
+      '<strong>Q4 Outperformance (+$250K vs. Plan):</strong> Driven by Enterprise expansion (+$1.18M YoY) and strong December close velocity across EMEA &amp; North America.',
+      '<strong>NDR Expansion (112.4%):</strong> Multi-year seat upgrades offset mid-market contraction by a 2.1x margin.'
+    ],
+    risk: [
+      '<strong>APAC Coverage Watch:</strong> Q1 pipeline sits at 2.6x (below 3.0x guardrail); 14 mid-market renewals lack executive sponsor engagement &lt;60 days out.',
+      '<strong>Churn Concentration:</strong> 62% of Q4 churn (-$0.64M) originated in sub-$25K accounts with &lt;30% product adoption.'
+    ],
+    act: [
+      '<strong>Retention Sprint:</strong> Trigger automated CS playbooks for the 14 flagged APAC renewals this week ($410K ARR at risk).',
+      '<strong>Async Distribution:</strong> Share this zero-license HTML briefing with Regional VPs prior to Monday&#39;s forecast call.'
+    ]
+  },
+  NA: {
+    name: 'North America',
+    rev: '$6.45M', revSub: '+13.6% YoY · +$0.14M vs. Plan',
+    ndr: '114.1%', ndrSub: 'Top region for multi-year seat expansion',
+    pipe: '3.3x', pipeSub: 'Above 3.0x Q1 target guardrail',
+    actual: [1.68,1.74,1.84,1.90,1.95,2.06,2.01,2.09,2.16,2.10,2.14,2.21],
+    target: [1.65,1.70,1.79,1.85,1.90,1.99,1.98,2.03,2.09,2.07,2.11,2.13],
+    bridge: [5.68, 0.58, 0.54, -0.29, -0.06, 6.45],
+    win: [
+      '<strong>Enterprise Upsell Momentum:</strong> 11 Fortune-500 accounts upgraded to unlimited analytics tiers (+$540K expansion ARR).',
+      '<strong>Consistent Plan Beat:</strong> Exceeded monthly board plan in 11 of 12 months during FY2026.'
+    ],
+    risk: [
+      '<strong>Mid-Market Cycle Elongation:</strong> Average sales cycle stretched from 48 to 57 days in Q4.',
+      '<strong>Renewal Clustering:</strong> 28% of NA annual renewals fall due in late Q1, requiring early procurement outreach.'
+    ],
+    act: [
+      '<strong>Fast-Track Legal Templates:</strong> Deploy pre-approved MSA addendums for deals under $50K to compress cycle length.',
+      '<strong>Executive Sponsor Mapping:</strong> Assign VP sponsors to top 8 Q1 renewals (&gt;$120K ARR each).'
+    ]
+  },
+  EMEA: {
+    name: 'EMEA',
+    rev: '$5.22M', revSub: '+17.8% YoY · +$0.16M vs. Plan',
+    ndr: '113.2%', ndrSub: 'Strongest YoY growth across all regions',
+    pipe: '3.8x', pipeSub: 'Highest Q1 pipeline coverage globally',
+    actual: [1.31,1.36,1.45,1.50,1.56,1.65,1.61,1.68,1.74,1.70,1.73,1.79],
+    target: [1.29,1.33,1.40,1.45,1.50,1.58,1.58,1.62,1.68,1.66,1.69,1.71],
+    bridge: [4.43, 0.62, 0.44, -0.21, -0.06, 5.22],
+    win: [
+      '<strong>Breakout New-Logo Velocity:</strong> DACH and UK/Ireland delivered +$620K in new logo ARR during Q4.',
+      '<strong>Healthy Q1 Cushion (3.8x):</strong> Pipeline quality score improved +9% after automated lead-scoring deployment.'
+    ],
+    risk: [
+      '<strong>FX Headwind (-$60K):</strong> EUR/USD fluctuations shaved 1.1 pp off reported USD growth.',
+      '<strong>Onboarding Capacity:</strong> Rapid new-logo intake pushed implementation lead time to 3.4 weeks.'
+    ],
+    act: [
+      '<strong>Scale Async Onboarding:</strong> Roll out standardized self-serve onboarding playbooks for sub-$40K EMEA logos.',
+      '<strong>Replicate Lead Scoring:</strong> Port EMEA&#39;s Databricks lead-prioritization model directly to APAC.'
+    ]
+  },
+  APAC: {
+    name: 'APAC',
+    rev: '$3.13M', revSub: '+9.8% YoY · -$0.05M vs. Plan',
+    ndr: '107.6%', ndrSub: 'Watchlist: below 110% corporate target',
+    pipe: '2.6x', pipeSub: 'Below 3.0x guardrail — action required',
+    actual: [0.86,0.88,0.93,0.95,0.97,1.01,0.99,1.02,1.05,1.02,1.04,1.07],
+    target: [0.86,0.87,0.91,0.95,0.95,0.98,0.99,1.00,1.03,1.02,1.05,1.11],
+    bridge: [2.85, 0.22, 0.20, -0.14, 0.00, 3.13],
+    win: [
+      '<strong>ANZ Stability:</strong> Australia &amp; Singapore enterprise cohorts held 96% gross retention.',
+      '<strong>Partner Channel Traction:</strong> Reseller-sourced opportunities grew +22% QoQ.'
+    ],
+    risk: [
+      '<strong>Pipeline Deficit (2.6x):</strong> Current coverage leaves a $380K gap against Q1 new-logo plan.',
+      '<strong>Early Churn Signal:</strong> 14 mid-market accounts renewing in Q1 show &lt;30% weekly active usage.'
+    ],
+    act: [
+      '<strong>Immediate CS Intervention:</strong> Launch 2-week adoption sprint on the 14 flagged accounts ($410K ARR).',
+      '<strong>Targeted Demand Campaign:</strong> Shift $45K in Q1 marketing budget toward high-intent ANZ &amp; Singapore ABM.'
+    ]
+  }
+};
+
+const tip = document.getElementById('tooltip');
+
+function renderRegion(key) {
+  const d = datasets[key];
+  document.querySelectorAll('.reg-btn').forEach(b => b.classList.toggle('active', b.dataset.region === key));
+  document.getElementById('k-rev').textContent = d.rev;
+  document.getElementById('k-rev-sub').textContent = d.revSub;
+  document.getElementById('k-ndr').textContent = d.ndr;
+  document.getElementById('k-ndr-sub').textContent = d.ndrSub;
+  document.getElementById('k-pipe').textContent = d.pipe;
+  document.getElementById('k-pipe-sub').textContent = d.pipeSub;
+  document.getElementById('rev-title').textContent = `FY2026 Monthly Net Revenue vs. Board Plan (${d.name})`;
+  document.getElementById('ai-title').textContent = `AI-Synthesized Executive Briefing · ${d.name}`;
+  document.getElementById('ai-win').innerHTML = d.win.map(x => `<li>${x}</li>`).join('');
+  document.getElementById('ai-risk').innerHTML = d.risk.map(x => `<li>${x}</li>`).join('');
+  document.getElementById('ai-act').innerHTML = d.act.map(x => `<li>${x}</li>`).join('');
+
+  const W = 720, H = 235, p = { t: 24, r: 18, b: 30, l: 48 };
+  const cw = W - p.l - p.r, ch = H - p.t - p.b;
+  const maxVal = Math.max(...d.actual, ...d.target) * 1.12;
+  const minVal = Math.min(...d.actual, ...d.target) * 0.72;
+  const yS = v => p.t + ch - ((v - minVal) / (maxVal - minVal)) * ch;
+  const step = cw / 12;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">`;
+  for (let i = 0; i <= 4; i++) {
+    const val = minVal + (maxVal - minVal) * (i / 4);
+    const y = yS(val);
+    svg += `<line x1="${p.l}" y1="${y}" x2="${W - p.r}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="4 3"/>`;
+    svg += `<text x="${p.l - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748B">$${val.toFixed(1)}M</text>`;
+  }
+  d.actual.forEach((v, i) => {
+    const bw = 30;
+    const x = p.l + i * step + (step - bw) / 2;
+    const y = yS(v);
+    const fill = i >= 9 ? '#0D9488' : '#1E40AF';
+    svg += `<rect class="rev-hit" data-i="${i}" x="${x}" y="${y}" width="${bw}" height="${p.t + ch - y}" rx="3" fill="${fill}" fill-opacity="0.9" style="cursor:pointer"/>`;
+    svg += `<text x="${x + bw/2}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#475569">${months[i]}</text>`;
+  });
+  const pts = d.target.map((v, i) => `${p.l + i * step + step/2},${yS(v)}`).join(' ');
+  svg += `<polyline points="${pts}" fill="none" stroke="#F59E0B" stroke-width="2.5"/>`;
+  d.target.forEach((v, i) => {
+    svg += `<circle cx="${p.l + i * step + step/2}" cy="${yS(v)}" r="4" fill="#F59E0B" stroke="white" stroke-width="1.5"/>`;
+  });
+  svg += `<text x="${p.l}" y="13" font-size="10.5" fill="#1E40AF" font-weight="700">■ Q1–Q3 Actual</text>`;
+  svg += `<text x="${p.l + 100}" y="13" font-size="10.5" fill="#0D9488" font-weight="700">■ Q4 Actual</text>`;
+  svg += `<text x="${p.l + 185}" y="13" font-size="10.5" fill="#D97706" font-weight="700">● Board Plan Target</text>`;
+  svg += `</svg>`;
+  document.getElementById('rev-chart').innerHTML = svg;
+
+  const bLabels = ['Q4 2025 Base','New Logo ARR','Expansion','Churn/Downsell','FX / Mix','Q4 2026 Actual'];
+  const b = d.bridge;
+  const bottoms = [0, b[0], b[0]+b[1], b[0]+b[1]+b[2]+b[3], b[0]+b[1]+b[2]+b[3]+b[4], 0];
+  const heights = [b[0], b[1], b[2], Math.abs(b[3]), Math.abs(b[4]), b[5]];
+  const bCols = ['#64748B','#0D9488','#14B8A6','#DC2626','#F59E0B','#0F294A'];
+  const bwMax = Math.max(b[0]+b[1]+b[2], b[5]) * 1.12;
+  const bwMin = b[0] * 0.78;
+  const byS = v => p.t + ch - ((v - bwMin) / (bwMax - bwMin)) * ch;
+  const bStep = cw / 6;
+
+  let wSvg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">`;
+  for (let i = 0; i <= 3; i++) {
+    const val = bwMin + (bwMax - bwMin) * (i / 3);
+    const y = byS(val);
+    wSvg += `<line x1="${p.l}" y1="${y}" x2="${W - p.r}" y2="${y}" stroke="#E2E8F0" stroke-dasharray="4 3"/>`;
+    wSvg += `<text x="${p.l - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748B">$${val.toFixed(1)}M</text>`;
+  }
+  b.forEach((v, i) => {
+    const bw = 54;
+    const x = p.l + i * bStep + (bStep - bw) / 2;
+    const topVal = i === 0 || i === 5 ? v : bottoms[i] + heights[i];
+    const botVal = i === 0 || i === 5 ? bwMin : bottoms[i];
+    const y = byS(topVal);
+    const h = Math.max(3, byS(botVal) - y);
+    const txt = (i === 0 || i === 5) ? `$${v.toFixed(2)}M` : `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(2)}M`;
+    wSvg += `<rect class="br-hit" data-i="${i}" x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${bCols[i]}" style="cursor:pointer"/>`;
+    wSvg += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${bCols[i]}">${txt}</text>`;
+    wSvg += `<text x="${x + bw/2}" y="${H - 10}" text-anchor="middle" font-size="10.2" font-weight="600" fill="#334155">${bLabels[i]}</text>`;
+  });
+  wSvg += `</svg>`;
+  document.getElementById('bridge-chart').innerHTML = wSvg;
+
+  document.querySelectorAll('.rev-hit').forEach(el => {
+    el.addEventListener('mousemove', e => {
+      const i = +el.dataset.i;
+      const diff = d.actual[i] - d.target[i];
+      tip.innerHTML = `<strong>${months[i]} 2026 (${d.name})</strong><br>Actual: <strong>$${d.actual[i].toFixed(2)}M</strong><br>Plan: $${d.target[i].toFixed(2)}M<br>Variance: <strong style="color:${diff>=0?'#2DD4BF':'#F87171'}">${diff>=0?'+':''}$${diff.toFixed(2)}M</strong>`;
+      tip.style.left = (e.clientX + 14) + 'px';
+      tip.style.top = (e.clientY - 12) + 'px';
+      tip.style.opacity = 1;
+    });
+    el.addEventListener('mouseleave', () => tip.style.opacity = 0);
+  });
+  document.querySelectorAll('.br-hit').forEach(el => {
+    el.addEventListener('mousemove', e => {
+      const i = +el.dataset.i;
+      const v = d.bridge[i];
+      tip.innerHTML = `<strong>${bLabels[i]} (${d.name})</strong><br>Impact: <strong>${(i===0||i===5)?'$':(v>=0?'+$':'-$')}${Math.abs(v).toFixed(2)}M</strong>`;
+      tip.style.left = (e.clientX + 14) + 'px';
+      tip.style.top = (e.clientY - 12) + 'px';
+      tip.style.opacity = 1;
+    });
+    el.addEventListener('mouseleave', () => tip.style.opacity = 0);
+  });
+}
+
+document.querySelectorAll('.reg-btn').forEach(b => b.onclick = () => renderRegion(b.dataset.region));
+renderRegion('GLOBAL');
+</script>
+</body>
+</html>
