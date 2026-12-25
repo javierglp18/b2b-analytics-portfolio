@@ -115,4 +115,4 @@ I partner with B2B teams on **fixed-scope, 100% remote, asynchronous deliverable
 * Customer Churn, Renewal & Account Risk Scoring Models
 * AI-Assisted Analytics Workflows & Microsoft Copilot Agents
 
-**Contact:** javgonza98@gmail.com | [LinkedIn](https://www.linkedin.com/in/javier-gonzalez-li-puma/) | [Malt Freelance Profile]([https://www.malt.com/profile/javieralejandrogonzalezlipuma])
+**Contact:** javiergonzalez.data@gmail.com | [LinkedIn](https://www.linkedin.com/in/javier-gonzalez-li-puma/) | [Malt Freelance Profile](https://www.malt.com/profile/javieralejandrogonzalezlipuma)
